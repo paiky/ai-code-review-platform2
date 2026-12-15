@@ -1,0 +1,3 @@
+*.sh text eol=lf
+backend-python/app/agent_review_spike/cl100k_base.tiktoken text eol=lf
+backend-python/migrations/bootstrap_sql/*.sql text eol=lf

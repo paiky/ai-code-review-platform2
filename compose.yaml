@@ -1,0 +1,46 @@
+name: ai-review-demo
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    command: ["python", "-m", "demo"]
+    environment:
+      DATABASE_URL: sqlite:////tmp/demo.sqlite3
+      CODE_QUALITY_REVIEW_ENABLED: "false"
+      GITLAB_API_ENABLED: "false"
+      DINGTALK_ENABLED: "false"
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./examples/demo.py:/app/demo.py:ro
+      - ./examples/gitlab-mr-webhook.mock.json:/app/gitlab-mr-webhook.mock.json:ro
+    networks: [demo]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/api/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-18090}:80"
+    environment:
+      BACKEND_PORT: 8090
+    networks: [default, demo]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+networks:
+  demo:
+    internal: true

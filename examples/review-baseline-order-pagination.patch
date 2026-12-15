@@ -1,0 +1,40 @@
+diff --git a/src/main/java/demo/OrderPage.java b/src/main/java/demo/OrderPage.java
+new file mode 100644
+--- /dev/null
++++ b/src/main/java/demo/OrderPage.java
+@@ -0,0 +1,3 @@
++package demo;
++
++public record OrderPage(int page, int size) {}
+diff --git a/src/main/java/demo/OrderService.java b/src/main/java/demo/OrderService.java
+new file mode 100644
+--- /dev/null
++++ b/src/main/java/demo/OrderService.java
+@@ -0,0 +1,15 @@
++package demo;
++
++import java.util.List;
++import java.util.Map;
++
++public final class OrderService {
++    public interface Mapper {
++        List<Long> list(Map<String, Integer> args);
++    }
++
++    public List<Long> list(Mapper mapper, OrderPage query) {
++        int offset = (query.page() - 1) * query.size();
++        return mapper.list(Map.of("offset", offset, "limit", query.size()));
++    }
++}
+diff --git a/src/main/resources/mapper/OrderMapper.xml b/src/main/resources/mapper/OrderMapper.xml
+new file mode 100644
+--- /dev/null
++++ b/src/main/resources/mapper/OrderMapper.xml
+@@ -0,0 +1,7 @@
++<mapper namespace="demo.OrderService$Mapper">
++  <select id="list" resultType="long">
++    SELECT id FROM orders
++    ORDER BY id
++    LIMIT #{limit}
++  </select>
++</mapper>

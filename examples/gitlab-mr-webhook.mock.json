@@ -1,0 +1,68 @@
+{
+  "object_kind": "merge_request",
+  "event_type": "merge_request",
+  "event_time": "2026-04-21T22:38:00+08:00",
+  "project": {
+    "id": 1001,
+    "name": "demo-service",
+    "web_url": "https://gitlab.example.com/group/demo-service"
+  },
+  "object_attributes": {
+    "id": 90021,
+    "iid": 21,
+    "action": "open",
+    "source_branch": "feature/p0-demo-risk-review",
+    "target_branch": "main",
+    "url": "https://gitlab.example.com/group/demo-service/-/merge_requests/21",
+    "updated_at": "2026-04-21T22:38:00+08:00",
+    "last_commit": {
+      "id": "p0demoabcdef123456"
+    }
+  },
+  "user": {
+    "name": "P0 Demo User",
+    "username": "p0-demo"
+  },
+  "changedFiles": [
+    {
+      "old_path": "src/main/java/com/demo/order/OrderController.java",
+      "new_path": "src/main/java/com/demo/order/OrderController.java",
+      "new_file": false,
+      "deleted_file": false,
+      "renamed_file": false,
+      "diffText": "@@ -23,2 +23,7 @@\n     private final OrderService orderService;\n+\n+    @PostMapping(\"/api/orders/{id}/confirm\")\n+    public OrderResponse confirm(@PathVariable Long id) {\n+        return orderService.confirm(id);\n+    }\n }"
+    },
+    {
+      "old_path": "src/main/resources/mapper/OrderMapper.xml",
+      "new_path": "src/main/resources/mapper/OrderMapper.xml",
+      "new_file": false,
+      "deleted_file": false,
+      "renamed_file": false,
+      "diffText": "@@ -40,5 +40,4 @@\n   <update id=\"confirm\">\n     UPDATE orders SET status = 'CONFIRMED'\n-    WHERE id = #{id} AND status = 'PENDING'\n-      AND cancelled_at IS NULL\n+    WHERE id = #{id}\n   </update>"
+    },
+    {
+      "old_path": "src/main/java/com/demo/order/OrderCacheService.java",
+      "new_path": "src/main/java/com/demo/order/OrderCacheService.java",
+      "new_file": false,
+      "deleted_file": false,
+      "renamed_file": false,
+      "diffText": "@@ -25,4 +25,4 @@\n     public void save(Long id, OrderView value) {\n-        redisTemplate.opsForValue().set(\"order:detail:\" + id, value, Duration.ofMinutes(5));\n+        redisTemplate.opsForValue().set(\"order:detail:\" + id, value);\n         redisTemplate.delete(\"order:list\");\n     }"
+    },
+    {
+      "old_path": "src/main/java/com/demo/order/OrderEventPublisher.java",
+      "new_path": "src/main/java/com/demo/order/OrderEventPublisher.java",
+      "new_file": false,
+      "deleted_file": false,
+      "renamed_file": false,
+      "diffText": "@@ -14,2 +14,6 @@\n     private final RabbitTemplate rabbitTemplate;\n+\n+    public void publish(OrderConfirmed event) {\n+        rabbitTemplate.convertAndSend(\"order.exchange\", \"order.confirmed\", event);\n+    }\n }"
+    },
+    {
+      "old_path": "src/main/resources/application.yml",
+      "new_path": "src/main/resources/application.yml",
+      "new_file": false,
+      "deleted_file": false,
+      "renamed_file": false,
+      "diffText": "@@ -8,1 +8,3 @@\n order:\n+  confirm-timeout-seconds: 30\n+  enable-confirm-event: true"
+    }
+  ]
+}

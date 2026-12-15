@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 代码质量审查平台 · 架构全景</title>
+  <style>
+    :root {
+      --paper: #f2f5f9;
+      --ink: #11263c;
+      --muted: #425972;
+      --line: #485f78;
+      --edge: #afc1d3;
+      --blue: #175bc9;
+      --memory: #7734ae;
+      --fix: #b64413;
+      --engine: #102438;
+      --mint: #59efc2;
+      --sans: Geist, Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+      --mono: 'Geist Mono', Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); }
+    main { max-width: 1496px; margin: auto; padding: 20px 24px 16px; }
+    header, h1, .key, .key span { display: flex; align-items: center; }
+    header { justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 0 8px 12px; }
+    h1 { font-size: 27px; line-height: 1.3; font-weight: 700; margin: 0; gap: 16px; }
+    h1 span { font-size: 18px; color: var(--muted); font-weight: 500; border-left: 1px solid var(--edge); padding-left: 16px; }
+    .key { gap: 24px; font-size: 14px; color: var(--muted); }
+    .key span { gap: 9px; }
+    .key i { width: 28px; border-top: 2px solid currentColor; position: relative; }
+    .key i::after { content: ''; position: absolute; right: -1px; top: -5px; border: 4px solid transparent; border-left: 7px solid currentColor; border-right: 0; }
+    .key .conditional { color: var(--blue); border-top-style: dashed; }
+    .key .return { color: var(--memory); }
+    figure { margin: 0; overflow-x: auto; scrollbar-color: var(--edge) transparent; }
+    svg { display: block; width: 100%; height: auto; }
+    text { fill: var(--ink); font-size: 16px; font-weight: 500; }
+    .panel { fill: white; stroke: var(--edge); stroke-width: 1.4; }
+    .memory-panel { fill: #fcf9ff; stroke: #ac80d4; stroke-width: 1.5; }
+    .title { font-size: 21px; font-weight: 700; }
+    .name { font-size: 17px; font-weight: 650; }
+    .detail { font-size: 15px; fill: var(--muted); font-weight: 400; }
+    .tech { font: 600 15px var(--mono); fill: var(--blue); }
+    .blue { fill: var(--blue); }
+    .purple { fill: var(--memory); }
+    .orange { fill: var(--fix); }
+    .icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--blue); }
+    .divider { stroke: #d3dfeb; }
+    .flow, .condition, .feedback, .inner, .repeat, .repair {
+      fill: none; stroke: var(--line); stroke-width: 2.2; marker-end: url(#arrow);
+    }
+    .condition { stroke: var(--blue); stroke-dasharray: 6 4; marker-end: url(#conditional); }
+    .feedback { stroke: var(--memory); marker-end: url(#return); }
+    .inner { stroke: var(--mint); marker-end: url(#inner); }
+    .repeat { stroke: #05715f; marker-end: url(#repeat); }
+    .repair { stroke: var(--fix); marker-end: url(#repair); }
+    .engine-title { fill: white; font-size: 24px; font-weight: 700; }
+    .worker { fill: #c2d7e9; font: 600 16px var(--mono); }
+    .task { fill: #203e57; stroke: #5e8199; stroke-width: 1.3; }
+    .task-name { fill: white; font-size: 17px; font-weight: 650; }
+    .task-info { fill: #d2e4f6; font-size: 14px; }
+    .parallel { fill: var(--mint); }
+    .group { fill: #083a38; font-size: 15px; font-weight: 700; }
+    .pass { fill: #fff; stroke: #79b5a9; stroke-width: 1.4; }
+    .pass-note { fill: #295a56; font-size: 14px; }
+    .loop { fill: #046454; font-weight: 600; font-size: 14px; }
+    @media screen and (max-width: 1136px) {
+      .overview { min-width: 1088px; }
+    }
+    @media (max-width: 1024px) {
+      main { padding: 16px 8px; }
+      header { gap: 12px; }
+      h1 { font-size: 22px; gap: 10px; }
+      h1 span { font-size: 16px; padding-left: 10px; }
+      .key { gap: 16px; font-size: 13px; }
+    }
+    @media (max-width: 760px) {
+      h1 { font-size: 19px; }
+      .key { gap: 12px; font-size: 12px; }
+      .key i { width: 20px; }
+      figure { min-width: 0; }
+    }
+    @media print {
+      @page { size: landscape; margin: 8mm; }
+      main { padding: 0; }
+      .overview { min-width: 0; max-height: 174mm; }
+      body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>AI 代码质量审查平台<span>架构全景</span></h1>
+      <div class="key">
+        <span><i></i>处理流程</span>
+        <span><i class="conditional"></i>按条件触发</span>
+        <span><i class="return"></i>反馈与复用</span>
+      </div>
+    </header>
+    <figure tabindex="0" aria-label="平台架构全景图">
+      <svg class="overview" viewBox="0 0 1360 924" role="img" aria-labelledby="architecture-overview-title architecture-overview-desc">
+        <title id="architecture-overview-title">AI 代码质量审查平台架构全景</title>
+        <desc id="architecture-overview-desc">GitLab 事件与手工 API 进入变更分析或 Agent 审查。Worker 并发执行分组审查、原文定位与事实复核。任务工作台支持人工反馈和 Codex 本地评估回写。同源分支后续 MR 可参考匹配的误报。团队规范和架构约定经上传解析、核对发布后，可从资料或项目两端关联并选择章节与路径。Worker 评估生成的候选案例经人工确认后归入所属项目，可查看生效状态、未生效原因和原任务。开启项目记忆后，审查按变更范围和预算检索资料及生效案例。符合条件的新 MR 可自动修复并复审，紧急风险清零后创建修复 MR 等待人工合并。</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9" refY="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10Z" fill="var(--line)"/></marker>
+          <marker id="conditional" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9" refY="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10Z" fill="var(--blue)"/></marker>
+          <marker id="return" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9" refY="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10Z" fill="var(--memory)"/></marker>
+          <marker id="inner" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" refX="9" refY="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10Z" fill="var(--mint)"/></marker>
+          <marker id="repeat" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" refX="9" refY="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#05715f"/></marker>
+          <marker id="repair" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" refX="9" refY="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10Z" fill="var(--fix)"/></marker>
+          <g id="branch" class="icon">
+            <circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/>
+            <path d="M5 8V16M19 8Q19 14 13 14H11Q5 14 5 16"/>
+          </g>
+          <g id="rules" class="icon">
+            <path d="M3 5H21M3 12H21M3 19H21"/>
+            <g fill="white"><circle cx="8" cy="5" r="2.7"/><circle cx="16" cy="12" r="2.7"/><circle cx="8" cy="19" r="2.7"/></g>
+          </g>
+          <g id="storage" class="icon">
+            <ellipse cx="12" cy="5" rx="9" ry="3"/>
+            <path d="M3 5V19C3 23 21 23 21 19V5M3 12C3 16 21 16 21 12"/>
+          </g>
+          <g id="layers" class="icon">
+            <path d="M2 7 12 2 22 7 12 12ZM2 12 12 17 22 12M2 17 12 22 22 17"/>
+          </g>
+          <g id="book" class="icon" style="color:white">
+            <path d="M12 6Q7 3 2 4V19Q7 18 12 21Q17 18 22 19V4Q17 3 12 6V21"/>
+          </g>
+          <g id="monitor" class="icon">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <path d="M12 17V21M7 21H17M6 11H9L11 7 14 13 16 10H18"/>
+          </g>
+          <g id="chip" class="icon" style="color:var(--mint)">
+            <rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/>
+            <path d="M8 1V4M16 1V4M8 20V23M16 20V23M1 8H4M1 16H4M20 8H23M20 16H23"/>
+          </g>
+          <g id="label" class="icon" style="color:var(--memory)">
+            <path d="M3 3H13L22 12 12 22 3 13Z"/><circle cx="8" cy="8" r="1.6"/>
+          </g>
+          <g id="terminal" class="icon">
+            <rect x="1" y="3" width="22" height="18" rx="3"/><path d="M6 8 10 12 6 16M13 16H18"/>
+          </g>
+          <g id="tool" class="icon" style="color:var(--fix)">
+            <path d="M21 5A6.5 6.5 0 0 1 13 13L6 21A2.8 2.8 0 0 1 2 17L10 10A6.5 6.5 0 0 1 18 2L14 6 17 9Z"/>
+          </g>
+        </defs>
+
+        <!-- GitLab events share the analysis and review paths. Each manual API enters only its own path. -->
+        <g>
+          <path class="flow" d="M300 28H346"/>
+          <path class="flow" d="M300 60H346"/>
+          <path class="condition" d="M300 88H316Q324 88 324 96Q324 104 332 104H346"/>
+          <path class="flow" d="M300 124H346"/>
+          <path class="flow" d="M1012 40H1058"/>
+          <path class="condition" d="M444 144V186"/>
+          <path class="flow" d="M1190 144V186"/>
+          <path class="flow" d="M300 264H346"/>
+          <path class="flow" d="M300 392H346"/>
+          <path class="flow" d="M1012 316H1028Q1036 316 1036 308V100Q1036 92 1044 92H1058"/>
+          <rect x="456" y="148" width="476" height="36" fill="var(--paper)"/>
+          <text class="blue" x="464" y="172">全局审查开启 · Profile 已启用 · Agent Runtime 可用</text>
+        </g>
+
+        <!-- The workbench accepts human feedback and evidence from local Codex runs. -->
+        <g>
+          <path class="flow" d="M1104 600V612Q1104 620 1096 620H892Q884 620 884 628V638"/>
+          <path class="flow" d="M1192 600V638"/>
+          <path class="flow" d="M1060 696H1014"/>
+          <path class="condition" d="M1336 144V766"/>
+        </g>
+
+        <g id="changes">
+          <rect class="panel" x="8" y="8" width="292" height="136" rx="8"/>
+          <path class="divider" d="M8 48H300M8 104H300"/>
+          <text x="28" y="34">手工变更分析</text>
+          <text class="tech" x="280" y="33" text-anchor="end">API</text>
+          <use href="#branch" x="28" y="64"/>
+          <text class="name" x="64" y="72">GitLab Webhook</text>
+          <text class="detail" x="64" y="94">MR / Push · Push 检查分支策略</text>
+          <text x="28" y="130">手工 Agent 审查</text>
+          <text class="tech" x="280" y="129" text-anchor="end">API</text>
+        </g>
+        <g id="analysis">
+          <rect class="panel" x="348" y="8" width="664" height="68" rx="8"/>
+          <use href="#layers" x="372" y="30"/>
+          <text class="title" x="408" y="49">变更文件分析</text>
+          <text x="580" y="48">汇总文件路径、变更类型和文件数量</text>
+          <text class="tech" x="988" y="47" text-anchor="end">FastAPI</text>
+        </g>
+        <g id="preparation">
+          <rect class="panel" x="348" y="88" width="664" height="56" rx="8"/>
+          <use href="#rules" x="372" y="104"/>
+          <text class="title" x="408" y="123">审查准备</text>
+          <text x="520" y="122">装配上下文 · MR 输入快照 · 确定性预检</text>
+          <text class="detail" x="988" y="122" text-anchor="end">按项目事件策略触发</text>
+        </g>
+        <g id="delivery">
+          <rect class="panel" x="1060" y="8" width="292" height="136" rx="8"/>
+          <use href="#storage" x="1080" y="26"/>
+          <text class="title" x="1116" y="46">汇总与保存</text>
+          <text class="tech" x="1332" y="45" text-anchor="end">FastAPI</text>
+          <text x="1080" y="81">MySQL · 任务、摘要、进度与结果</text>
+          <text class="detail" x="1080" y="115">钉钉按策略通知，含部分完成结果</text>
+        </g>
+
+        <g id="runtime">
+          <rect class="panel" x="8" y="188" width="292" height="136" rx="8"/>
+          <use href="#layers" x="28" y="204"/>
+          <text class="title" x="64" y="224">模型与运行管理</text>
+          <text x="28" y="254">多模型接入 · Prompt 配置</text>
+          <text class="detail" x="28" y="280">OpenAI / Anthropic 兼容协议</text>
+          <text class="detail" x="28" y="306">并发与预算配置 · Worker 监控</text>
+        </g>
+        <g id="context">
+          <rect class="panel" x="8" y="344" width="292" height="172" rx="8"/>
+          <use href="#branch" x="28" y="360"/>
+          <text class="title" x="64" y="380">审查上下文</text>
+          <text x="28" y="409">只读检索源码 · 项目策略 · 文件规则</text>
+          <path class="divider" d="M28 428H280"/>
+          <text class="name purple" x="28" y="460">同源分支参考</text>
+          <text class="detail" x="28" y="490">参考历史误报，核对本次代码证据</text>
+        </g>
+
+        <g id="project-memory">
+          <path class="feedback" d="M152 556V518"/>
+          <rect class="memory-panel" x="8" y="556" width="292" height="360" rx="8"/>
+          <path fill="var(--memory)" d="M8 640V564Q8 556 16 556H292Q300 556 300 564V640Z"/>
+          <use href="#book" x="28" y="572"/>
+          <text class="title" x="64" y="592" style="fill:white">项目记忆</text>
+          <text x="28" y="620" style="fill:white">按项目开关、变更范围与预算检索</text>
+
+          <g id="memory-documents">
+            <text class="name purple" x="28" y="672">团队规范与架构约定</text>
+            <path class="flow" d="M94 696H116"/>
+            <path class="flow" d="M188 696H210"/>
+            <text class="detail" x="28" y="702">上传解析</text>
+            <text class="detail" x="124" y="702">核对草稿</text>
+            <text class="detail" x="220" y="702">发布章节</text>
+            <text x="28" y="730">资料与项目双向关联</text>
+            <text class="detail" x="28" y="754">按项目选择章节、限定路径范围</text>
+          </g>
+          <path d="M28 772H280" stroke="#cbb2e4"/>
+          <g id="review-reuse">
+            <text class="name purple" x="28" y="802">已沉淀案例</text>
+            <text class="purple" x="280" y="802" text-anchor="end">跨分支复用</text>
+            <text class="detail" x="28" y="831">筛选生效状态，查看未生效原因</text>
+            <text class="detail" x="28" y="857">追溯来源反馈与原任务</text>
+            <text x="28" y="890">案例生效后可供所属项目检索</text>
+          </g>
+        </g>
+
+        <g id="engine">
+          <rect x="348" y="188" width="664" height="412" rx="8" fill="var(--engine)"/>
+          <use href="#chip" x="372" y="210"/>
+          <text class="engine-title" x="408" y="231">Agent Review 审查引擎</text>
+          <text class="worker" x="988" y="230" text-anchor="end">Agent Worker</text>
+
+          <!-- Each lane has its own input and output port. -->
+          <g>
+            <path class="inner" d="M504 316H530"/>
+            <path class="inner" d="M668 292H680Q688 292 688 284V280Q688 272 696 272H710"/>
+            <path class="inner" d="M668 316H710"/>
+            <path class="inner" d="M668 340H680Q688 340 688 348V352Q688 360 696 360H710"/>
+            <path class="inner" d="M808 272H820Q828 272 828 280V284Q828 292 836 292H850"/>
+            <path class="inner" d="M808 316H850"/>
+            <path class="inner" d="M808 360H820Q828 360 828 352V348Q828 340 836 340H850"/>
+            <path class="inner" d="M988 316H1012"/>
+          </g>
+          <g text-anchor="middle">
+            <rect class="task" x="372" y="268" width="132" height="96" rx="6"/>
+            <text class="task-name" x="438" y="305">排队与领取</text>
+            <text class="task-info" x="438" y="336">Worker 拉取任务</text>
+            <rect class="task" x="532" y="268" width="136" height="96" rx="6"/>
+            <text class="task-name" x="600" y="296">按区间补取 Diff</text>
+            <text class="task-info" x="600" y="323">识别文件改名</text>
+            <text class="task-info" x="600" y="345">按文件与预算分组</text>
+            <rect class="parallel" x="712" y="256" width="96" height="32" rx="6"/>
+            <rect class="parallel" x="712" y="300" width="96" height="32" rx="6"/>
+            <rect class="parallel" x="712" y="344" width="96" height="32" rx="6"/>
+            <text class="group" x="760" y="278">审查组 A</text>
+            <text class="group" x="760" y="322">审查组 B</text>
+            <text class="group" x="760" y="366">审查组 N</text>
+            <rect class="task" x="852" y="268" width="136" height="96" rx="6"/>
+            <text class="task-name" x="920" y="305">合并与回传</text>
+            <text class="task-info" x="920" y="336">问题与文件覆盖度</text>
+          </g>
+
+          <!-- A detail inset belongs to every lane, not a step after merging. -->
+          <path fill="#dcfaf1" d="M744 400 760 384 776 400Z"/>
+          <rect x="372" y="400" width="616" height="176" rx="6" fill="#dcfaf1"/>
+          <text class="name" x="388" y="430">分组审查 · 多组并发</text>
+          <text class="pass-note" x="972" y="430" text-anchor="end">长会话压缩与摘要 · 请求重试次数与间隔可配 · 预算控制</text>
+          <path class="repeat" stroke-dasharray="5 4" d="M512 482H538"/>
+          <path class="repeat" d="M664 482H690"/>
+          <path class="repeat" d="M816 482H842"/>
+          <path class="repeat" d="M908 516V540Q908 548 900 548H610Q602 548 602 540V518"/>
+          <g text-anchor="middle">
+            <rect class="pass" x="388" y="448" width="124" height="68" rx="6" stroke-dasharray="5 4"/>
+            <text class="name" x="450" y="475">组前计划</text>
+            <text class="pass-note" x="450" y="500">大变更首遍可选</text>
+            <rect class="pass" x="540" y="448" width="124" height="68" rx="6"/>
+            <text class="name" x="602" y="475">多轮审查</text>
+            <text class="pass-note" x="602" y="500">读取源码取证</text>
+            <rect class="pass" x="692" y="448" width="124" height="68" rx="6"/>
+            <text class="name" x="754" y="475">原文定位</text>
+            <text class="pass-note" x="754" y="500">重定位默认关闭</text>
+            <rect class="pass" x="844" y="448" width="128" height="68" rx="6"/>
+            <text class="name" x="908" y="475">事实复核</text>
+            <text class="pass-note" x="908" y="500">有直接反证才排除</text>
+            <rect x="620" y="520" width="268" height="24" fill="#dcfaf1"/>
+            <text class="loop" x="754" y="538">有新增问题且未达上限时再审一遍</text>
+          </g>
+          <text class="pass-note" x="388" y="552">无新增或达上限即汇总</text>
+        </g>
+
+        <g id="workbench">
+          <rect class="panel" x="1060" y="188" width="260" height="412" rx="8"/>
+          <use href="#monitor" x="1080" y="208"/>
+          <text class="title" x="1116" y="228">任务工作台</text>
+          <text class="tech" x="1300" y="228" text-anchor="end">React</text>
+          <path class="divider" d="M1080 248H1300M1080 324H1300M1080 420H1300M1080 496H1300"/>
+          <text class="name" x="1080" y="277">审查进度</text>
+          <text class="detail" x="1080" y="304">五阶段进度 · 各组执行轨迹</text>
+          <text class="name" x="1080" y="351">风险详情</text>
+          <text class="detail" x="1080" y="377">风险分级 · 代码证据 · 覆盖度</text>
+          <text class="detail" x="1080" y="401">规则冲突说明 · 单条问题补证据</text>
+          <text class="name" x="1080" y="449">修复建议</text>
+          <text class="detail" x="1080" y="476">查看修改方案与 Patch 预览</text>
+          <text class="name" x="1080" y="523">任务操作</text>
+          <text class="detail" x="1080" y="550">确定性检查 · 手动重试 AI 审查</text>
+          <text class="detail" x="1080" y="575">按原提交或当前 MR 重审</text>
+        </g>
+
+        <!-- Only false-positive feedback feeds branch context and case assessment. -->
+        <g id="feedback">
+          <rect class="panel" x="752" y="640" width="260" height="276" rx="8"/>
+          <use href="#label" x="772" y="660"/>
+          <text class="title" x="808" y="680">问题反馈</text>
+          <text x="772" y="716">有帮助 · 评级过高 · 重复</text>
+          <rect x="772" y="740" width="220" height="156" rx="6" fill="#f3eaff"/>
+          <text class="title purple" x="788" y="776">误报打标</text>
+          <text x="788" y="808">可填写原因与反证</text>
+          <text class="detail" x="788" y="836">支持撤回误报标记</text>
+          <path d="M788 852H976" stroke="#cbb2e4"/>
+          <text class="name purple" x="788" y="879">入库前需人工确认</text>
+          <path class="feedback" d="M772 776H736Q728 776 728 768V704Q728 696 720 696H706"/>
+          <path class="feedback" d="M772 842H706"/>
+        </g>
+
+        <g id="branch-feedback">
+          <rect class="memory-panel" x="348" y="640" width="356" height="112" rx="8"/>
+          <text class="title purple" x="368" y="674">匹配后续 MR</text>
+          <text x="368" y="706">同项目、同源仓库、同源分支</text>
+          <text class="detail" x="368" y="733">核对变更文件路径与提交祖先关系</text>
+          <path class="feedback" d="M348 696H332Q324 696 324 688V464Q324 456 316 456H302"/>
+        </g>
+        <g id="worker-assessment">
+          <rect class="memory-panel" x="348" y="768" width="356" height="148" rx="8"/>
+          <text class="title purple" x="368" y="802">Worker 模型评估</text>
+          <text x="368" y="831">每日 01:00（北京时间）或立即评估</text>
+          <text class="detail" x="368" y="857">未生成候选时，可补充依据再评估</text>
+          <path class="feedback" d="M536 884H464"/>
+          <text class="name purple" x="368" y="890">人工确认</text>
+          <text class="name purple" x="552" y="890">生成候选案例</text>
+          <path class="feedback" d="M348 884H302"/>
+        </g>
+
+        <g id="assessment">
+          <rect x="1060" y="640" width="260" height="112" rx="8" fill="#e8f1ff" stroke="#7a9edf" stroke-width="1.5"/>
+          <use href="#terminal" x="1080" y="654"/>
+          <text class="title blue" x="1116" y="674">Codex 本地评估</text>
+          <text class="detail" x="1080" y="706">单条或批量核对原提交与源码</text>
+          <text class="name blue" x="1080" y="734">附证据回写误报或评级过高</text>
+        </g>
+        <g id="auto-fix">
+          <rect x="1060" y="768" width="292" height="148" rx="8" fill="#fff1e5" stroke="#df956c" stroke-width="1.5"/>
+          <use href="#tool" x="1080" y="782"/>
+          <text class="title orange" x="1116" y="800">自动修复</text>
+          <text class="name orange" x="1332" y="800" text-anchor="end">最多 3 轮</text>
+          <text class="detail" x="1080" y="825">全局与项目开启，新 MR 有紧急风险</text>
+          <path class="repair" d="M1156 847H1184"/>
+          <text class="name" x="1080" y="853">修复分支</text>
+          <text class="name" x="1192" y="853">逐轮复审</text>
+          <text class="detail" x="1080" y="878">紧急风险清零后创建 MR，人工合并</text>
+          <text class="detail" x="1080" y="901">无进展或三轮后仍有紧急风险则停止</text>
+        </g>
+      </svg>
+    </figure>
+  </main>
+</body>
+</html>
